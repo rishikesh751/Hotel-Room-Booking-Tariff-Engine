@@ -6,7 +6,6 @@ using namespace std;
 
 const int MAX_ROOMS = 6;
 
-// Guest Class
 class Guest {
     string name;
     string phone;
@@ -36,7 +35,6 @@ public:
     bool isActive() const { return active; }
 };
 
-// Level 1: Base Class - Standard Room
 class Room {
 protected:
     int roomNumber;
@@ -74,9 +72,61 @@ public:
     }
 };
 
+class ACRoom : public Room {
+protected:
+    double acPowerCharge;
+
+public:
+    ACRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0)
+        : Room(num, rate), acPowerCharge(acCharge) {}
+
+    string getRoomType() const override {
+        return "AC Room";
+    }
+
+    double tariff(int nights) const override {
+        return Room::tariff(nights) + (acPowerCharge * nights);
+    }
+
+    void printChargeBreakdown(int nights) const override {
+        Room::printChargeBreakdown(nights);
+        cout << "  AC & Power Charge (" << nights << " nights @ Rs. "
+             << acPowerCharge << "): Rs. " << acPowerCharge * nights << endl;
+    }
+};
+
+class SuiteRoom : public ACRoom {
+    double loungeAndButlerCharge;
+
+public:
+    SuiteRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0, double suiteCharge = 1800.0)
+        : ACRoom(num, rate, acCharge), loungeAndButlerCharge(suiteCharge) {}
+
+    string getRoomType() const override {
+        return "Suite Room";
+    }
+
+    double tariff(int nights) const override {
+        return ACRoom::tariff(nights) + (loungeAndButlerCharge * nights);
+    }
+
+    void printChargeBreakdown(int nights) const override {
+        ACRoom::printChargeBreakdown(nights);
+        cout << "  Lounge & Butler Service (" << nights << " nights @ Rs. "
+             << loungeAndButlerCharge << "): Rs. " << loungeAndButlerCharge * nights << endl;
+    }
+};
+
 int main() {
-    Room r1(101, 1500.0);
-    cout << "Testing Base Room Setup:\n";
-    r1.displayDetails();
+    Room* rooms[3];
+    rooms[0] = new Room(101, 1500.0);
+    rooms[1] = new ACRoom(201, 1500.0, 700.0);
+    rooms[2] = new SuiteRoom(301, 1500.0, 700.0, 1800.0);
+
+    cout << "Testing Multilevel Inheritance & Polymorphic Tariffs:\n";
+    for (int i = 0; i < 3; i++) {
+        rooms[i]->displayDetails();
+        delete rooms[i];
+    }
     return 0;
 }
