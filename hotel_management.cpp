@@ -5,6 +5,7 @@
 using namespace std;
 
 const int MAX_ROOMS = 6;
+const double TAX_RATE = 0.12;
 
 class Guest {
     string name;
@@ -51,13 +52,8 @@ public:
     bool getStatus() const { return isBooked; }
     void setBooked(bool status) { isBooked = status; }
 
-    virtual string getRoomType() const {
-        return "Standard Room";
-    }
-
-    virtual double tariff(int nights) const {
-        return baseRate * nights;
-    }
+    virtual string getRoomType() const { return "Standard Room"; }
+    virtual double tariff(int nights) const { return baseRate * nights; }
 
     virtual void displayDetails() const {
         cout << left << setw(10) << roomNumber
@@ -80,10 +76,7 @@ public:
     ACRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0)
         : Room(num, rate), acPowerCharge(acCharge) {}
 
-    string getRoomType() const override {
-        return "AC Room";
-    }
-
+    string getRoomType() const override { return "AC Room"; }
     double tariff(int nights) const override {
         return Room::tariff(nights) + (acPowerCharge * nights);
     }
@@ -102,10 +95,7 @@ public:
     SuiteRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0, double suiteCharge = 1800.0)
         : ACRoom(num, rate, acCharge), loungeAndButlerCharge(suiteCharge) {}
 
-    string getRoomType() const override {
-        return "Suite Room";
-    }
-
+    string getRoomType() const override { return "Suite Room"; }
     double tariff(int nights) const override {
         return ACRoom::tariff(nights) + (loungeAndButlerCharge * nights);
     }
@@ -117,16 +107,121 @@ public:
     }
 };
 
-int main() {
-    Room* rooms[3];
-    rooms[0] = new Room(101, 1500.0);
-    rooms[1] = new ACRoom(201, 1500.0, 700.0);
-    rooms[2] = new SuiteRoom(301, 1500.0, 700.0, 1800.0);
+class Hotel {
+    Room* rooms[MAX_ROOMS];
+    Guest guests[MAX_ROOMS];
 
-    cout << "Testing Multilevel Inheritance & Polymorphic Tariffs:\n";
-    for (int i = 0; i < 3; i++) {
-        rooms[i]->displayDetails();
-        delete rooms[i];
+    int findRoomIndex(int roomNum) const {
+        for (int i = 0; i < MAX_ROOMS; i++) {
+            if (rooms[i]->getRoomNumber() == roomNum) {
+                return i;
+            }
+        }
+        return -1;
     }
+
+public:
+    Hotel() {
+        rooms[0] = new Room(101, 1500.0);
+        rooms[1] = new Room(102, 1500.0);
+        rooms[2] = new ACRoom(201, 1500.0, 700.0);
+        rooms[3] = new ACRoom(202, 1500.0, 700.0);
+        rooms[4] = new SuiteRoom(301, 1500.0, 700.0, 1800.0);
+        rooms[5] = new SuiteRoom(302, 1500.0, 700.0, 1800.0);
+    }
+
+    ~Hotel() {
+        for (int i = 0; i < MAX_ROOMS; i++) {
+            delete rooms[i];
+        }
+    }
+
+    void showAvailability() const {
+        cout << "\n-------------------- ROOM AVAILABILITY --------------------\n";
+        cout << left << setw(10) << "Room No"
+             << setw(18) << "Room Type"
+             << setw(14) << "Rate/Night"
+             << "Status" << endl;
+        cout << "-----------------------------------------------------------\n";
+        for (int i = 0; i < MAX_ROOMS; i++) {
+            rooms[i]->displayDetails();
+        }
+        cout << "-----------------------------------------------------------\n";
+    }
+
+    void bookRoom() {
+        int roomNum, nights;
+        string name, phone;
+
+        cout << "\nEnter Room Number to book (101, 102, 201, 202, 301, 302): ";
+        cin >> roomNum;
+
+        int idx = findRoomIndex(roomNum);
+        if (idx == -1 || rooms[idx]->getStatus()) {
+            cout << "Room unavailable or invalid.\n";
+            return;
+        }
+
+        cin.ignore();
+        cout << "Enter Guest Name: ";
+        getline(cin, name);
+        cout << "Enter Phone Number: ";
+        getline(cin, phone);
+        cout << "Enter Number of Nights: ";
+        cin >> nights;
+
+        rooms[idx]->setBooked(true);
+        guests[idx].setDetails(name, phone, nights);
+        cout << "\nBooking confirmed for " << name << " in "
+             << rooms[idx]->getRoomType() << " #" << roomNum << ".\n";
+    }
+
+    void checkOutRoom() {
+        int roomNum;
+        cout << "\nEnter Room Number for Check-Out: ";
+        cin >> roomNum;
+
+        int idx = findRoomIndex(roomNum);
+        if (idx == -1 || !rooms[idx]->getStatus()) {
+            cout << "Invalid room or room is vacant.\n";
+            return;
+        }
+
+        int nights = guests[idx].getNights();
+        double subtotal = rooms[idx]->tariff(nights);
+        double tax = subtotal * TAX_RATE;
+        double grandTotal = subtotal + tax;
+
+        cout << "\n====================== FINAL INVOICE ======================\n";
+        cout << "Guest Name   : " << guests[idx].getName() << endl;
+        cout << "Phone Number : " << guests[idx].getPhone() << endl;
+        cout << "Room Number  : " << rooms[idx]->getRoomNumber()
+             << " (" << rooms[idx]->getRoomType() << ")" << endl;
+        cout << "Stay Duration: " << nights << " night(s)" << endl;
+        cout << "-----------------------------------------------------------\n";
+        cout << fixed << setprecision(2);
+        rooms[idx]->printChargeBreakdown(nights);
+        cout << "-----------------------------------------------------------\n";
+        cout << "Subtotal          : Rs. " << subtotal << endl;
+        cout << "GST (12%)         : Rs. " << tax << endl;
+        cout << "TOTAL PAYABLE     : Rs. " << grandTotal << endl;
+        cout << "===========================================================\n";
+
+        rooms[idx]->setBooked(false);
+        guests[idx].clear();
+        cout << "Room #" << roomNum << " is now released and available.\n";
+    }
+};
+
+int main() {
+    Hotel hotel;
+    int choice;
+    do {
+        cout << "\n1. Availability  2. Book  3. Check-Out  4. Exit\nChoice: ";
+        cin >> choice;
+        if (choice == 1) hotel.showAvailability();
+        else if (choice == 2) hotel.bookRoom();
+        else if (choice == 3) hotel.checkOutRoom();
+    } while (choice != 4);
     return 0;
 }
