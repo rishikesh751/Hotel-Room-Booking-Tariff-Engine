@@ -7,6 +7,13 @@ using namespace std;
 const int MAX_ROOMS = 6;
 const double TAX_RATE = 0.12;
 
+class HotelException {
+    string message;
+public:
+    HotelException(const string& msg) : message(msg) {}
+    string what() const { return message; }
+};
+
 class Guest {
     string name;
     string phone;
@@ -157,9 +164,11 @@ public:
         cin >> roomNum;
 
         int idx = findRoomIndex(roomNum);
-        if (idx == -1 || rooms[idx]->getStatus()) {
-            cout << "Room unavailable or invalid.\n";
-            return;
+        if (idx == -1) {
+            throw HotelException("Invalid room number! Room does not exist.");
+        }
+        if (rooms[idx]->getStatus()) {
+            throw HotelException("Room is already booked! Please choose an available room.");
         }
 
         cin.ignore();
@@ -170,8 +179,13 @@ public:
         cout << "Enter Number of Nights: ";
         cin >> nights;
 
+        if (nights <= 0) {
+            throw HotelException("Invalid duration! Number of nights must be at least 1.");
+        }
+
         rooms[idx]->setBooked(true);
         guests[idx].setDetails(name, phone, nights);
+
         cout << "\nBooking confirmed for " << name << " in "
              << rooms[idx]->getRoomType() << " #" << roomNum << ".\n";
     }
@@ -182,9 +196,11 @@ public:
         cin >> roomNum;
 
         int idx = findRoomIndex(roomNum);
-        if (idx == -1 || !rooms[idx]->getStatus()) {
-            cout << "Invalid room or room is vacant.\n";
-            return;
+        if (idx == -1) {
+            throw HotelException("Invalid room number! Room does not exist.");
+        }
+        if (!rooms[idx]->getStatus()) {
+            throw HotelException("Room is currently vacant! Cannot perform check-out.");
         }
 
         int nights = guests[idx].getNights();
@@ -216,12 +232,28 @@ public:
 int main() {
     Hotel hotel;
     int choice;
+
     do {
-        cout << "\n1. Availability  2. Book  3. Check-Out  4. Exit\nChoice: ";
+        cout << "\n===== HOTEL ROOM BOOKING & TARIFF ENGINE =====\n";
+        cout << "1. Show Room Availability\n";
+        cout << "2. Book a Room\n";
+        cout << "3. Check-Out & Generate Invoice\n";
+        cout << "4. Exit\n";
+        cout << "Enter your choice: ";
         cin >> choice;
-        if (choice == 1) hotel.showAvailability();
-        else if (choice == 2) hotel.bookRoom();
-        else if (choice == 3) hotel.checkOutRoom();
+
+        try {
+            switch (choice) {
+                case 1: hotel.showAvailability(); break;
+                case 2: hotel.bookRoom(); break;
+                case 3: hotel.checkOutRoom(); break;
+                case 4: cout << "Exiting system. Goodbye!\n"; break;
+                default: cout << "Invalid choice. Please select 1-4.\n";
+            }
+        } catch (const HotelException& e) {
+            cout << "\n[EXCEPTION] " << e.what() << endl;
+        }
     } while (choice != 4);
+
     return 0;
 }
