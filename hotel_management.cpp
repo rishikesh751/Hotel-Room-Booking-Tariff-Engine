@@ -1,4 +1,5 @@
 #include <iostream>
+#include <fstream>
 #include <iomanip>
 #include <string>
 
@@ -59,8 +60,13 @@ public:
     bool getStatus() const { return isBooked; }
     void setBooked(bool status) { isBooked = status; }
 
-    virtual string getRoomType() const { return "Standard Room"; }
-    virtual double tariff(int nights) const { return baseRate * nights; }
+    virtual string getRoomType() const {
+        return "Standard Room";
+    }
+
+    virtual double tariff(int nights) const {
+        return baseRate * nights;
+    }
 
     virtual void displayDetails() const {
         cout << left << setw(10) << roomNumber
@@ -83,7 +89,10 @@ public:
     ACRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0)
         : Room(num, rate), acPowerCharge(acCharge) {}
 
-    string getRoomType() const override { return "AC Room"; }
+    string getRoomType() const override {
+        return "AC Room";
+    }
+
     double tariff(int nights) const override {
         return Room::tariff(nights) + (acPowerCharge * nights);
     }
@@ -102,7 +111,10 @@ public:
     SuiteRoom(int num = 0, double rate = 1500.0, double acCharge = 700.0, double suiteCharge = 1800.0)
         : ACRoom(num, rate, acCharge), loungeAndButlerCharge(suiteCharge) {}
 
-    string getRoomType() const override { return "Suite Room"; }
+    string getRoomType() const override {
+        return "Suite Room";
+    }
+
     double tariff(int nights) const override {
         return ACRoom::tariff(nights) + (loungeAndButlerCharge * nights);
     }
@@ -125,6 +137,25 @@ class Hotel {
             }
         }
         return -1;
+    }
+
+    void saveBookingToFile(int idx, const string& action, double totalBill = 0.0) const {
+        ofstream fout("bookings.txt", ios::app);
+        if (!fout) {
+            throw HotelException("Error: Unable to open bookings.txt for writing.");
+        }
+
+        fout << action << " | Room: " << rooms[idx]->getRoomNumber()
+             << " (" << rooms[idx]->getRoomType() << ")"
+             << " | Guest: " << guests[idx].getName()
+             << " | Phone: " << guests[idx].getPhone()
+             << " | Nights: " << guests[idx].getNights();
+
+        if (action == "CHECK-OUT") {
+            fout << " | Final Bill (incl. 12% GST): Rs. " << fixed << setprecision(2) << totalBill;
+        }
+        fout << endl;
+        fout.close();
     }
 
 public:
@@ -185,9 +216,11 @@ public:
 
         rooms[idx]->setBooked(true);
         guests[idx].setDetails(name, phone, nights);
+        saveBookingToFile(idx, "BOOKED");
 
         cout << "\nBooking confirmed for " << name << " in "
              << rooms[idx]->getRoomType() << " #" << roomNum << ".\n";
+        cout << "Booking record appended to bookings.txt.\n";
     }
 
     void checkOutRoom() {
@@ -223,9 +256,27 @@ public:
         cout << "TOTAL PAYABLE     : Rs. " << grandTotal << endl;
         cout << "===========================================================\n";
 
+        saveBookingToFile(idx, "CHECK-OUT", grandTotal);
+
         rooms[idx]->setBooked(false);
         guests[idx].clear();
         cout << "Room #" << roomNum << " is now released and available.\n";
+    }
+
+    void viewBookingLogs() const {
+        ifstream fin("bookings.txt");
+        if (!fin) {
+            cout << "\nNo booking records found yet (bookings.txt does not exist).\n";
+            return;
+        }
+
+        cout << "\n------------------- BOOKING LOGS (bookings.txt) -------------------\n";
+        string line;
+        while (getline(fin, line)) {
+            cout << line << endl;
+        }
+        cout << "-------------------------------------------------------------------\n";
+        fin.close();
     }
 };
 
@@ -238,7 +289,8 @@ int main() {
         cout << "1. Show Room Availability\n";
         cout << "2. Book a Room\n";
         cout << "3. Check-Out & Generate Invoice\n";
-        cout << "4. Exit\n";
+        cout << "4. View Booking History (bookings.txt)\n";
+        cout << "5. Exit\n";
         cout << "Enter your choice: ";
         cin >> choice;
 
@@ -247,13 +299,14 @@ int main() {
                 case 1: hotel.showAvailability(); break;
                 case 2: hotel.bookRoom(); break;
                 case 3: hotel.checkOutRoom(); break;
-                case 4: cout << "Exiting system. Goodbye!\n"; break;
-                default: cout << "Invalid choice. Please select 1-4.\n";
+                case 4: hotel.viewBookingLogs(); break;
+                case 5: cout << "Exiting system. Goodbye!\n"; break;
+                default: cout << "Invalid choice. Please select 1-5.\n";
             }
         } catch (const HotelException& e) {
             cout << "\n[EXCEPTION] " << e.what() << endl;
         }
-    } while (choice != 4);
+    } while (choice != 5);
 
     return 0;
 }
